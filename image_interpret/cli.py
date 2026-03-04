@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""
+SMCP plugin: image_interpret – interpret an image via Venice vision API.
+
+Pass an image URL and optional prompt (e.g. general description, OCR, specific question).
+Uses Venice cheapest vision model (google-gemma-3-27b-it) by default.
+"""
+
+import argparse
+import json
+import os
+import sys
+from typing import Any, Dict, List
+
+DEFAULT_MODEL = "google-gemma-3-27b-it"
+DEFAULT_PROMPT = "Describe this image in detail."
+VENICE_BASE = "https://api.venice.ai/api/v1"
+
+
+def get_plugin_description() -> Dict[str, Any]:
+    """Return structured plugin description for SMCP --describe."""
+    return {
+        "plugin": {
+            "name": "image_interpret",
+            "version": "0.1.0",
+            "description": "Interpret an image via Venice vision API. Pass image URL and optional prompt (e.g. description, OCR, specific question).",
+        },
+        "commands": [
+            {
+                "name": "interpret",
+                "description": "Send an image URL to Venice vision model; optional prompt for specific task (e.g. 'Extract all text (OCR)', 'What is in the top-left corner?').",
+                "parameters": [
+                    {
+                        "name": "image_url",
+                        "type": "string",
+                        "description": "URL of the image to interpret (must be publicly accessible or data URL).",
+                        "required": True,
+                        "default": None,
+                    },
+                    {
+                        "name": "prompt",
+                        "type": "string",
+                        "description": "Optional instruction or question (e.g. general description, OCR, coordinates, specific detail). If omitted, a general description is requested.",
+                        "required": False,
+                        "default": None,
+                    },
+                    {
+                        "name": "model",
+                        "type": "string",
+                        "description": "Venice vision model ID (default: cheapest vision model).",
+                        "required": False,
+                        "default": DEFAULT_MODEL,
+                    },
+                ],
+            },
+        ],
+    }
+
+
+def run_interpret(
+    image_url: str,
+    prompt: str | None = None,
+    model: str | None = None,
+) -> Dict[str, Any]:
+    """Call Venice chat completions with image + optional prompt; return response or error."""
+    api_key = (os.environ.get("VENICE_IMAGE_ANALYSIS_API_KEY") or "").strip()
+    if not api_key:
+        return {"status": "error", "error": "VENICE_IMAGE_ANALYSIS_API_KEY environment variable is not set."}
+
+    model = model or DEFAULT_MODEL
+    text = (prompt or "").strip() or DEFAULT_PROMPT
+
+    # Multimodal user message: content as array (OpenAI-style for vision)
+    content: List[Dict[str, Any]] = [
+        {"type": "text", "text": text},
+        {"type": "image_url", "image_url": {"url": image_url}},
+    ]
+    messages = [{"role": "user", "content": content}]
+
+    try:
+        import urllib.request
+
+        url = f"{VENICE_BASE.rstrip('/')}/chat/completions"
+        data = json.dumps({
+            "model": model,
+            "messages": messages,
+            "temperature": 0.3,
+            "max_completion_tokens": 2048,
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            url,
+            data=data,
+            method="POST",
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            out = json.load(resp)
+    except Exception as e:
+        return {"status": "error", "error": str(e)}
+
+    choices = out.get("choices") or []
+    if not choices:
+        return {"status": "error", "error": "No choices in Venice response.", "raw": out}
+    msg = choices[0].get("message") or {}
+    reply = msg.get("content") or ""
+    return {
+        "status": "success",
+        "reply": reply,
+        "model": out.get("model", model),
+        "usage": out.get("usage"),
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Image interpret SMCP plugin – interpret image via Venice vision API."
+    )
+    parser.add_argument("--describe", action="store_true", help="Output plugin description in JSON")
+    subparsers = parser.add_subparsers(dest="command", help="Commands")
+
+    p_interpret = subparsers.add_parser("interpret", help="Interpret image at URL with optional prompt")
+    p_interpret.add_argument("--image-url", required=True, dest="image_url", help="Image URL")
+    p_interpret.add_argument("--prompt", default=None, help="Optional prompt (e.g. OCR, specific question)")
+    p_interpret.add_argument("--model", default=None, help=f"Vision model (default: {DEFAULT_MODEL})")
+
+    args = parser.parse_args()
+
+    if args.describe:
+        print(json.dumps(get_plugin_description(), indent=2))
+        sys.exit(0)
+
+    if not args.command:
+        parser.print_help()
+        sys.exit(1)
+
+    if args.command == "interpret":
+        result = run_interpret(
+            image_url=args.image_url,
+            prompt=args.prompt,
+            model=args.model,
+        )
+    else:
+        result = {"status": "error", "error": f"Unknown command: {args.command}"}
+
+    print(json.dumps(result))
+    sys.exit(0 if result.get("status") == "success" else 1)
+
+
+if __name__ == "__main__":
+    main()

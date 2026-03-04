@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "smcp-image-analysis"
+version = "0.1.0"
+description = "SMCP plugin for image interpretation via Venice vision API"
+readme = "README.md"
+requires-python = ">=3.9"
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = [
+    "unit: unit tests (describe, run_interpret with mocks)",
+    "e2e: end-to-end CLI tests (main with mocks)",
+    "integration: live Venice API (requires VENICE_IMAGE_ANALYSIS_API_KEY)",
+]
