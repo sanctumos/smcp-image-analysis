@@ -4,6 +4,12 @@ SMCP plugin: image_interpret – interpret an image via Venice vision API.
 
 Pass an image URL and optional prompt (e.g. general description, OCR, specific question).
 Uses Venice cheapest vision model (google-gemma-3-27b-it) by default.
+
+Copyright (C) 2025 Sanctum OS (https://github.com/sanctumos)
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version. See <https://www.gnu.org/licenses/>.
 """
 
 import argparse
