@@ -25,4 +25,4 @@ The tool is exposed as `image_interpret__interpret`.
 
 - **image_url** (required): URL of the image (e.g. from tmpfiles.org or any public URL).
 - **prompt** (optional): What to ask (e.g. “Describe this image”, “Extract all text (OCR)”, “What are the coordinates of the red button?”). If omitted, a general description is requested.
-- **model** (optional): Venice vision model ID; default is `google-gemma-3-27b-it` (cheapest vision model).
+- **model** (optional): Venice vision model ID; default is `qwen3-vl-235b-a22b` (balanced OCR/detail vs cost on Venice).

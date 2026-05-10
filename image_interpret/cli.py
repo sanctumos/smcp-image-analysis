@@ -3,7 +3,8 @@
 SMCP plugin: image_interpret – interpret an image via Venice vision API.
 
 Pass an image URL and optional prompt (e.g. general description, OCR, specific question).
-Uses Venice cheapest vision model (google-gemma-3-27b-it) by default.
+Default vision model is qwen3-vl-235b-a22b (Venice): strong OCR and scene detail at moderate cost.
+Override with model= for cheaper (e.g. grok-41-fast) or heavier analysis (e.g. gemini-3-flash-preview).
 
 Copyright (C) 2025 Sanctum OS (https://github.com/sanctumos)
 This program is free software: you can redistribute it and/or modify it under
@@ -18,7 +19,7 @@ import os
 import sys
 from typing import Any, Dict, List
 
-DEFAULT_MODEL = "google-gemma-3-27b-it"
+DEFAULT_MODEL = "qwen3-vl-235b-a22b"
 DEFAULT_PROMPT = "Describe this image in detail."
 VENICE_BASE = "https://api.venice.ai/api/v1"
 
@@ -53,7 +54,7 @@ def get_plugin_description() -> Dict[str, Any]:
                     {
                         "name": "model",
                         "type": "string",
-                        "description": "Venice vision model ID (default: cheapest vision model).",
+                        "description": "Venice vision model ID (default: qwen3-vl-235b-a22b).",
                         "required": False,
                         "default": DEFAULT_MODEL,
                     },
