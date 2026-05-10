@@ -86,6 +86,7 @@ def run_interpret(
 
     try:
         import urllib.request
+        import urllib.error
 
         url = f"{VENICE_BASE.rstrip('/')}/chat/completions"
         data = json.dumps({
@@ -101,10 +102,19 @@ def run_interpret(
             headers={
                 "Authorization": f"Bearer {api_key}",
                 "Content-Type": "application/json",
+                "User-Agent": "smcp-image-analysis/0.1.0 (Venice vision plugin; https://github.com/sanctumos/smcp-image-analysis)",
             },
         )
         with urllib.request.urlopen(req, timeout=60) as resp:
             out = json.load(resp)
+    except urllib.error.HTTPError as e:
+        body = e.read().decode("utf-8", errors="replace")
+        try:
+            err_obj = json.loads(body)
+            msg = err_obj.get("issues", [{}])[0].get("message", body) if isinstance(err_obj.get("issues"), list) else body
+        except (json.JSONDecodeError, IndexError, TypeError):
+            msg = body or str(e)
+        return {"status": "error", "error": f"HTTP {e.code}: {msg}"}
     except Exception as e:
         return {"status": "error", "error": str(e)}
 
