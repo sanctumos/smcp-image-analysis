@@ -27,6 +27,7 @@ VENICE_BASE = "https://api.venice.ai/api/v1"
 def get_plugin_description() -> Dict[str, Any]:
     """Return structured plugin description for SMCP --describe."""
     return {
+        "contract_version": "1.0",
         "plugin": {
             "name": "image_interpret",
             "version": "0.1.0",
