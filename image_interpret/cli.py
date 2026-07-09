@@ -22,6 +22,20 @@ from typing import Any, Dict, List
 DEFAULT_MODEL = "qwen3-vl-235b-a22b"
 DEFAULT_PROMPT = "Describe this image in detail."
 VENICE_BASE = "https://api.venice.ai/api/v1"
+_VENICE_KEY_ENV_NAMES = (
+    "VENICE_IMAGE_ANALYSIS_API_KEY",
+    "VENICE_API_KEY",
+    "VENICE_INFERENCE_KEY",
+)
+
+
+def _venice_api_key() -> str:
+    """Resolve Venice Bearer token (same inference key Mark uses across Venice surfaces)."""
+    for name in _VENICE_KEY_ENV_NAMES:
+        value = (os.environ.get(name) or "").strip()
+        if value:
+            return value
+    return ""
 
 
 def get_plugin_description() -> Dict[str, Any]:
@@ -71,9 +85,15 @@ def run_interpret(
     model: str | None = None,
 ) -> Dict[str, Any]:
     """Call Venice chat completions with image + optional prompt; return response or error."""
-    api_key = (os.environ.get("VENICE_IMAGE_ANALYSIS_API_KEY") or "").strip()
+    api_key = _venice_api_key()
     if not api_key:
-        return {"status": "error", "error": "VENICE_IMAGE_ANALYSIS_API_KEY environment variable is not set."}
+        return {
+            "status": "error",
+            "error": (
+                "Venice API key not set. Export one of: "
+                + ", ".join(_VENICE_KEY_ENV_NAMES)
+            ),
+        }
 
     model = model or DEFAULT_MODEL
     text = (prompt or "").strip() or DEFAULT_PROMPT

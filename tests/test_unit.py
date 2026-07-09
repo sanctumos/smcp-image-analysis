@@ -56,17 +56,32 @@ class TestDescribe:
 class TestRunInterpretApiKey:
     def test_missing_api_key(self):
         with patch.dict(os.environ, {}, clear=False):
-            if "VENICE_IMAGE_ANALYSIS_API_KEY" in os.environ:
-                del os.environ["VENICE_IMAGE_ANALYSIS_API_KEY"]
+            for name in ("VENICE_IMAGE_ANALYSIS_API_KEY", "VENICE_API_KEY", "VENICE_INFERENCE_KEY"):
+                os.environ.pop(name, None)
         result = run_interpret("https://example.com/image.png")
         assert result["status"] == "error"
-        assert "VENICE_IMAGE_ANALYSIS_API_KEY" in result["error"]
+        assert "Venice API key not set" in result["error"]
 
     def test_empty_api_key(self):
         with patch.dict(os.environ, {"VENICE_IMAGE_ANALYSIS_API_KEY": "   "}):
             result = run_interpret("https://example.com/image.png")
         assert result["status"] == "error"
-        assert "VENICE_IMAGE_ANALYSIS_API_KEY" in result["error"]
+        assert "Venice API key not set" in result["error"]
+
+    def test_falls_back_to_venice_api_key(self):
+        with patch.dict(os.environ, {"VENICE_API_KEY": "test-key"}, clear=False):
+            os.environ.pop("VENICE_IMAGE_ANALYSIS_API_KEY", None)
+        mock_response = MagicMock()
+        mock_response.read.return_value = json.dumps({
+            "choices": [{"message": {"content": "ok"}}],
+            "model": DEFAULT_MODEL,
+        }).encode()
+        mock_resp = MagicMock()
+        mock_resp.__enter__ = MagicMock(return_value=mock_response)
+        mock_resp.__exit__ = MagicMock(return_value=False)
+        with patch("urllib.request.urlopen", return_value=mock_resp):
+            result = run_interpret("https://example.com/image.png")
+        assert result["status"] == "success"
 
 
 @pytest.mark.unit
